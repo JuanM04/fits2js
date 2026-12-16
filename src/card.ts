@@ -441,7 +441,9 @@ export class Card {
 
     // Try different string lengths to find the minimum number of cards
     // Since whe split the comment into words, we need to ensure that the longest word can fit in the remaining space
-    for (let strLength = LENGTH_AVAILABLE - minimumCommentLength; strLength > 1; strLength--) {
+    // Each chunk holds `strLength - 1` characters. With a single one, an escaped quote ('') cannot
+    // be kept together, the chunk ends up empty and the loop never ends, so stop at two.
+    for (let strLength = LENGTH_AVAILABLE - minimumCommentLength; strLength > 2; strLength--) {
       const cards: Card[] = []
       let remainingString = escapedValue
       const remainingComment = [...commentParts]
