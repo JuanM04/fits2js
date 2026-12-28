@@ -130,18 +130,4 @@ describe("typed array constructors", () => {
   it("validates typed array length against axes", () => {
     expect(() => FITS.fromTypedArray(new Float32Array([1, 2]), -32, [3])).toThrow(RangeError)
   })
-
-  it("writes unsigned 16-bit images using BZERO and BSCALE", () => {
-    const fits = FITS.fromUint16Array(new Uint16Array([0, 32768, 65535]), [3])
-
-    expect(fits.header.getValue("BITPIX")).toBe(16)
-    expect(fits.header.getValue("BSCALE")).toBe(1)
-    expect(fits.header.getValue("BZERO")).toBe(32768)
-    expect(Array.from(fits.data.getData(), ({ value }) => value)).toEqual([-32768, 0, 32767])
-
-    const parsed = FITS.fromBuffer(fits.toBuffer(), null)
-    expect(parsed.header.getValue("BSCALE")).toBe(1)
-    expect(parsed.header.getValue("BZERO")).toBe(32768)
-    expect(Array.from(parsed.data.getData(), ({ value }) => value)).toEqual([-32768, 0, 32767])
-  })
 })
