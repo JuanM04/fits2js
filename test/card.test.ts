@@ -336,8 +336,32 @@ describe("card.buildString (FITS string cards)", () => {
       "sTRICT FITS: should reject CONTINUE usage for reserved/mandatory keywords unless declared long-string (e.g., DATE, XTENSION).",
     )
 
-    it.todo(
-      "should support long-string values that contain embedded quotes without hanging (requires guarding against empty substrings when avoiding split inside escaped quote pairs).",
-    )
+    it("splits the string into single characters when the comment leaves no more space", () => {
+      const comment = "w".repeat(63)
+      const cards = Card.buildString("WEATHER", "abcdef", comment)
+
+      const images = cards.map(getImage)
+      images.forEach(expectFitsBasics)
+      expect(reconstructContinuedString(images)).toBe("abcdef")
+      expect(reconstructComments(cards)).toBe(comment)
+    })
+
+    it("throws instead of hanging if an escaped quote cannot fit next to the comment", () => {
+      expect(() => Card.buildString("WEATHER", "abc'def", "w".repeat(63))).toThrow(Error)
+    })
+
+    it.each([
+      ["value filling the last of 2 cards", "a".repeat(67 + 68), null, 2],
+      ["value filling the last of 3 cards", "a".repeat(67 * 2 + 68), null, 3],
+      ["value as long as the space left by the comment", "aa", `${"w".repeat(63)} bb`, 2],
+    ])("keeps every card at 80 characters: %s", (_, value, comment, expectedCards) => {
+      const cards = Card.buildString("WEATHER", value, comment)
+      expect(cards).toHaveLength(expectedCards)
+
+      const images = cards.map(getImage)
+      images.forEach(expectFitsBasics)
+      expect(reconstructContinuedString(images)).toBe(value)
+      expect(reconstructComments(cards)).toBe(comment ?? "")
+    })
   })
 })

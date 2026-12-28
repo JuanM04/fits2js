@@ -445,47 +445,45 @@ export class Card {
       const cards: Card[] = []
       let remainingString = escapedValue
       const remainingComment = [...commentParts]
+      const commentStart = KEYWORD_LENGTH + VALUE_INDICATOR.length + strLength + 2 // 2 for quotes
+      let isValid = true
       while (remainingString.length > 0 || remainingComment.length > 0) {
-        let image = ""
-        const cardKeyword = cards.length === 0 ? keyword : "CONTINUE"
-        image += cardKeyword.padEnd(KEYWORD_LENGTH, " ")
-        if (cardKeyword === "CONTINUE") image += "  "
-        else image += VALUE_INDICATOR
-        let str = remainingString.length > strLength
-          ? remainingString.slice(0, strLength - 1) // -1 to leave space for &
-          : remainingString
+        let cardComment: string | null = null
+        if (remainingComment.length > 0) {
+          cardComment = remainingComment.shift()! // guaranteed to fit
+          while (remainingComment.length > 0) {
+            const nextPart = remainingComment[0]
+            if (commentStart + SEP_LENGTH + cardComment.length + nextPart.length + 1 > CARD_LENGTH) break
+            cardComment += ` ${nextPart}`
+            remainingComment.shift()
+          }
+        }
+
+        // Only the last card can use the full length, the others need to leave space for &
+        const isLast = remainingString.length <= strLength && remainingComment.length === 0
+        let str = isLast ? remainingString : remainingString.slice(0, strLength - 1)
         if (str.at(-1) === "'" && str.match(/'/g)!.length % 2 === 1) {
           // Avoid splitting on an escaped quote
           str = str.slice(0, -1)
         }
+        if (str.length === 0 && remainingString.length > 0 && cardComment === null) {
+          // An escaped quote doesn't fit in this length, so the string would never be consumed
+          isValid = false
+          break
+        }
         remainingString = remainingString.slice(str.length)
-        str += "&"
+        if (!isLast) str += "&"
+
+        const cardKeyword = cards.length === 0 ? keyword : "CONTINUE"
+        let image = cardKeyword.padEnd(KEYWORD_LENGTH, " ")
+        image += cardKeyword === "CONTINUE" ? "  " : VALUE_INDICATOR
         image += `'${str}'`
-        image = image.padEnd(KEYWORD_LENGTH + VALUE_INDICATOR.length + strLength + 2, " ") // 2 for quotes
-        let cardComment: string | null = null
-        if (remainingComment.length > 0) {
-          image += COMMENT_SEPARATOR
-          cardComment = remainingComment.shift()! // guaranteed to fit
-          while (remainingComment.length > 0) {
-            const nextPart = remainingComment[0]
-            if (image.length + cardComment.length + nextPart.length + 1 > CARD_LENGTH) break
-            cardComment += ` ${nextPart}`
-            remainingComment.shift()
-          }
-          image += cardComment
-        }
+        if (cardComment !== null) image = `${image.padEnd(commentStart, " ")}${COMMENT_SEPARATOR}${cardComment}`
         image = image.padEnd(CARD_LENGTH, " ")
-        if (remainingString.length > 0 || remainingComment.length > 0) {
-          cards.push(new Card(image, cardKeyword, unescapeFITSString(str), cardComment))
-        }
-        else {
-          // Last card -- remove & from end of string
-          str = str.slice(0, -1)
-          const ampIndex = KEYWORD_LENGTH + VALUE_INDICATOR.length + str.length + 1 // 1 for opening quote
-          image = `${image.slice(0, ampIndex)}' ${image.slice(ampIndex + 2)}`
-          cards.push(new Card(image, cardKeyword, unescapeFITSString(str), cardComment))
-        }
+        cards.push(new Card(image, cardKeyword, unescapeFITSString(str), cardComment))
       }
+      if (!isValid) continue
+
       const emptyStrings = cards.filter(c => c.value === "").length
       const emptyComments = cards.filter(c => c.comment === null).length
       if (cards.length < bestCase.n
